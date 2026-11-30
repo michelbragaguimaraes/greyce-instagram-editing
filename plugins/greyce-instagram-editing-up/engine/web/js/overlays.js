@@ -25,8 +25,14 @@ export function makeOverlays(list, { ui, back, fx, stateShapes }) {
       case "counter": n = node("badge", `<b class="n">0</b><span>${o.label || ""}</span>`); break;
       case "follow": {
         n = node("btn", `<span class="t">Seguir</span> <span style="font-weight:600;font-size:42px;opacity:.85">${o.handle || "@agreycealves"}</span>`);
-        o.ele = elephant(fx);
+        // "buddy": figurinha (PNG do projeto) que aperta o botão no lugar do elefante (o elefante é só da série do zoo)
+        if (o.buddy) o.bud = el("img", { class: "ov", src: "/p/" + o.buddy, style: `width:${o.budW || 230}px;top:0;left:0;` }, ui);
+        else if (o.ele !== false) o.ele = elephant(fx);
         break;
+      }
+      // figurinha que voa de um ponto a outro (com arco), para ilustrar a fala
+      case "fly": n = el("img", { class: "ov", src: "/p/" + o.src, style: `width:${o.width || 180}px;top:0;left:0;` }, ui); break;
+      case "_unused": {
       }
       case "arrow": {
         o.g = g(fx);
@@ -42,6 +48,8 @@ export function makeOverlays(list, { ui, back, fx, stateShapes }) {
       }
       case "hearts": o.hs = Array.from({ length: 12 }, (_, i) => { const h = g(fx); el("svg:path", A({ d: "M0 18 C -40 -10 -30 -46 0 -24 C 30 -46 40 -10 0 18 Z", fill: i % 2 ? PEACH : BLUSH }, { "stroke-width": 5 }), h); return h; }); break;
       case "map": n = mapNode(o, ui, stateShapes); break;
+      // figurinha (PNG do projeto, ex.: "fig/cabra.png"): entra com pop ou espiando de baixo ("anim": "peek") e balança
+      case "sticker": n = el("img", { class: "ov", src: "/p/" + o.src, style: st() }, ui); break;
     }
     o.n = n;
     return o;
@@ -124,6 +132,21 @@ export function updateOverlays(ovs, t, T) {
         if (o.type === "map" && w.o > 0) drawMap(o, t, a);
         break;
       }
+      case "sticker": {
+        if (t < a || t > b) { setUI(o.n, 0, 0); break; }
+        const peek = o.anim === "peek", w = peek ? { s: 1, o: 1 } : popWin(t, a, b, .35, .25);
+        const dy = peek ? 460 * (1 - eOut(prog(t, a, a + .4))) + 460 * eInOut(prog(t, b - .3, b)) : 0;
+        setUI(o.n, w.s, w.o, `translateY(${dy + (o.bob ?? 10) * Math.sin(t * 5)}px) rotate(${rot + (o.wobble ?? 4) * Math.sin(t * 3)}deg)`);
+        break;
+      }
+      case "fly": {
+        if (t < a || t > b) { o.n.style.display = "none"; break; }
+        const k = (o.ease === "out" ? eOut : eInOut)(prog(t, a, b)), [x0, y0] = o.from || [-200, 900], [x1, y1] = o.to || [1200, 300];
+        const x = lerp(x0, x1, k), y = lerp(y0, y1, k) - (o.arc ?? 0) * Math.sin(Math.PI * k);
+        o.n.style.display = ""; o.n.style.opacity = Math.min(prog(t, a, a + .12), 1 - prog(t, b - .12, b));
+        o.n.style.transform = `translate(${x}px,${y}px) rotate(${lerp(o.rot0 ?? 0, o.rot1 ?? 0, k)}deg) scale(${o.scale ?? 1})`;
+        break;
+      }
       case "arrow": case "doodle": { const w = popWin(t, a, b); place(o.g, o.x, o.y, w.s * (o.scale ?? 1.2), rot + (o.type === "doodle" ? 8 * Math.sin(t * 3) : 0), w.o); break; }
       case "hearts": o.hs.forEach((h, i) => {
         const k = prog(t, a + i * .07, a + 1.4 + i * .07), ang = i * 2.4;
@@ -134,7 +157,19 @@ export function updateOverlays(ovs, t, T) {
         const pr = prog(t, press, press + .12) * (1 - prog(t, press + .12, press + .3));
         setUI(o.n, w.s * (1 - .08 * pr), w.o, `rotate(${rot}deg)`);
         o.n.classList.toggle("on", pressed); o.n.querySelector(".t").textContent = pressed ? "Seguindo ✓" : "Seguir";
+        if (o.bud) {
+          const bx = o.budX ?? 760, by = o.budY ?? (o.top ?? 540) - 40, enter = eOut(prog(t, a, a + .5));
+          const go = eInOut(prog(t, press - .45, press - .05)), back = eOut(prog(t, press + .12, press + .5));
+          const tx = o.tapX ?? (o.left ?? 70) + 240, ty = o.tapY ?? (o.top ?? 540) + 10;
+          const x = lerp(lerp(1200, bx, enter), tx, go * (1 - back)), y = lerp(by, ty, go * (1 - back));
+          const sq = 1 - .12 * prog(t, press - .05, press + .05) * (1 - prog(t, press + .05, press + .2));
+          o.bud.style.display = t >= a && t < b + .2 ? "" : "none";
+          o.bud.style.opacity = 1 - prog(t, b, b + .2);
+          o.bud.style.transform = `translate(${x}px,${y + 8 * Math.sin(t * 6)}px) rotate(${lerp(-25, -50, go * (1 - back)) + 6 * Math.sin(t * 4)}deg) scale(${sq})`;
+          break;
+        }
         const E = o.ele, ex = o.eleX ?? 900, ey = o.eleY ?? 660;
+        if (!E) break;
         if (t >= a - .1 && t < b + .3) {
           const walk = eOut(prog(t, a - .1, a + .8)), bob = t < a + .8 ? Math.abs(Math.sin(t * 10)) * 14 : 0;
           const lift = eBack(prog(t, press - .4, press)), wave = t > press + .3 ? Math.sin((t - press - .3) * 8) : 0;

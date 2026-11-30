@@ -1,0 +1,11 @@
+{
+  "runtime": "mac",
+  "upscale": false,
+  "segDevice": "cpu",
+  "whisperDevice": "mps",
+  "maxMaskFramesCPU": 120,
+  "renderWorkers": "auto",
+  "chromeGL": "metal",
+  "fastCapture": true,
+  "draftEncoder": "h264_videotoolbox"
+}

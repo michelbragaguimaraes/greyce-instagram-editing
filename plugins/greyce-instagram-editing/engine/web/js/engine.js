@@ -111,7 +111,15 @@ window.renderAt = async function (t) {
       });
     } else {
       s.img.style.transformOrigin = `${s.focus[0] * 100}% ${s.focus[1] * 100}%`;
-      s.img.style.transform = s.polaroid ? `rotate(-3deg) scale(${z})` : `scale(${z})`;
+      let tr = "";
+      if (s.to && !s.polaroid) {   // leva o ponto de foco (ex.: o dedo do Liam) até a posição "to" da tela, sem mostrar borda
+        const zm = Math.max(s.zoom[0], s.zoom[1]), k = zm > 1 ? clamp((z - 1) / (zm - 1)) : 0;
+        const Fx = s.focus[0] * 1080, Fy = s.focus[1] * 1920;
+        const dx = clamp((s.to[0] - s.focus[0]) * 1080 * k, -(1080 - Fx) * (z - 1), Fx * (z - 1));
+        const dy = clamp((s.to[1] - s.focus[1]) * 1920 * k, -(1920 - Fy) * (z - 1), Fy * (z - 1));
+        tr = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) `;
+      }
+      s.img.style.transform = s.polaroid ? `rotate(-3deg) scale(${z})` : `${tr}scale(${z})`;
     }
     transition(s, t, T.scenes[i - 1]);
   });

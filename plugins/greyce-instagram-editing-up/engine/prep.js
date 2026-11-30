@@ -27,7 +27,7 @@ for (const d of ["narr", "scenes", "stems", "masks", "cache"]) fs.mkdirSync(path
 // ---------- 1. narração: pausas cortadas pelo volume da voz, fala levemente acelerada ----------
 // Regra da edição original da Greyce: pausa > PAUSE vira respiro curto; fala 1,07x. Nenhuma palavra é cortada.
 const TEMPO = R.tempo || 1.07, PAUSE = R.pauseMax || 0.16, BREATH = R.breath ?? 0.06, PAD = 0.04;
-const VOICE_FX = "highpass=f=85,afftdn=nf=-28,equalizer=f=200:t=q:w=1:g=1.5,equalizer=f=3200:t=q:w=1.2:g=1.5,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120,loudnorm=I=-16:TP=-2:LRA=6";
+const VOICE_FX = R.voiceFx || "highpass=f=85,afftdn=nf=-28,equalizer=f=200:t=q:w=1:g=1.5,equalizer=f=3200:t=q:w=1.2:g=1.5,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120,loudnorm=I=-16:TP=-2:LRA=6";
 R.blocks.forEach((blk, bi) => ff(["-i", src(blk.audio), ...(blk.clipFrom != null ? ["-ss", String(blk.clipFrom)] : []), "-vn", "-ac", "1", "-ar", "48000", "-af", VOICE_FX, path.join(B, "narr", `B${bi}.wav`)]));
 
 function speechRegions(file) {
@@ -62,6 +62,19 @@ R.blocks.forEach((blk, bi) => {
   let regs = speechRegions(path.join(B, "narr", `B${bi}.wav`));
   const lo = ws[0].s - 0.25, hi = ws.at(-1).e + 0.25;
   regs = regs.filter((r) => r[1] > lo && r[0] < hi).map((r) => [Math.max(r[0], lo), Math.min(r[1], hi)]);
+  // PROTEGE as palavras (pedido da Greyce): nunca corta silêncio que caia DENTRO de uma palavra
+  // ("neuropsicologia" perdia o "ps"; "mudei de país" perdia o "de"). Só corta entre palavras.
+  const prot = ws.map((w) => [w.s + 0.15, Math.min(w.e, w.s + 0.08 + 0.06 * w.w.length) - 0.03]);   // só o MEIO da palavra (o silêncio antes dela pode cortar)
+  regs = regs.reduce((acc, r) => { const q = acc.at(-1);
+    if (q && prot.some(([a, b]) => q[1] < b && r[0] > a)) q[1] = r[1]; else acc.push([...r]); return acc; }, []);
+  // RESPIRACAO_ENTRE palavras: o que fica entre o fim de uma palavra e o começo da próxima (respiração,
+  // ruído, pausa) sai, mesmo que tenha volume — fica só uma folguinha (pedido da Greyce: sem respiração/pausa)
+  const KEEP_A = R.keepAfter ?? 0.07, KEEP_B = R.keepBefore ?? 0.05;
+  const cortes = [];
+  for (let i = 0; i + 1 < ws.length; i++) { const a = ws[i].e + KEEP_A, b = ws[i + 1].s - KEEP_B; if (b - a > 0.06) cortes.push([a, b]); }
+  regs = regs.flatMap((r) => { let pedacos = [[r[0], r[1]]];
+    for (const [a, b] of cortes) pedacos = pedacos.flatMap(([x, y]) => (b <= x || a >= y) ? [[x, y]] : [[x, a], [b, y]].filter(([u, v]) => v - u > 0.02));
+    return pedacos; });
   const gap = bi === 0 ? (R.lead ?? 0.12) : (blk.gap ?? R.blockGap ?? 0.2) + (R.blocks[bi - 1].gapAfter || 0);
   let o = tOut + gap;
   const map = [];
@@ -78,7 +91,9 @@ R.blocks.forEach((blk, bi) => {
 });
 const duration = +(Math.ceil((tOut / TEMPO + (R.tail ?? 1.6)) * FPS) / FPS).toFixed(3);
 marks.end = duration;
-{
+// reel sem narração (só música + textos, ex.: achadinho de loja): "blocks": [] e "tail" = duração total
+if (!segs.length) ff(["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", String(duration), path.join(B, "narracao.wav")]);
+else {
   const inputs = [], parts = [];
   R.blocks.forEach((_, bi) => inputs.push("-i", path.join(B, "narr", `B${bi}.wav`)));
   const used = R.blocks.map((_, bi) => segs.filter((s) => s.b === bi).length);
@@ -109,7 +124,7 @@ function mark(ref) {
 // ---------- 2. cenas ----------
 const IMG = /\.(jpe?g|png|webp|heic|avif)$/i;
 scenes = R.scenes.map((s) => ({ ...s, photo: s.photo ?? (s.src ? IMG.test(srcName(s.src)) : false), t: mark(s.at) })).sort((a, b) => a.t - b.t);
-const TR_D = { zoomblur: .7, fade: .5, grid: .6, slide: .8, heart: .6, whip: .6, footprints: 1, elefootprints: .8, trunk: 1, splash: 1.1, cable: 1.1, turtle: 1.4, meerkat: .7, snake: .8, butterflies: .8, flamingo: .8 };
+const TR_D = { aviao: 1.1, pagina: 1.0, filme: .9, zoomblur: .7, fade: .5, grid: .6, slide: .8, heart: .6, whip: .6, footprints: 1, elefootprints: .8, trunk: 1, splash: 1.1, cable: 1.1, turtle: 1.4, meerkat: .7, snake: .8, butterflies: .8, flamingo: .8, folhas: .9, abobora: 1.0, trator: 1.1, cabra: .9, neve: 1.0, presente: 1.1, estrela: 1.0 };
 scenes.forEach((s, i) => {
   const D = s.trans ? (s.D ?? TR_D[s.trans] ?? .7) : 0;
   s.in = +(i === 0 ? 0 : s.t - D / 2).toFixed(3);
@@ -172,6 +187,7 @@ function photo(srcKey, out, vf) {
     `[0]${vf}[e];[1]${vf}[l];[e][l]blend=all_expr='A*0.6+B*0.4',noise=alls=2:allf=u`, "-q:v", "2", out]);
 }
 function mask(kind, input, output) {
+  if (process.env.REUSE_MASKS && fs.existsSync(output)) { console.log(`  recorte reaproveitado ${path.basename(output)}`); return; }
   const n = fs.statSync(input).isDirectory() ? fs.readdirSync(input).length : 1;
   if (C.segDevice === "cpu" && n > (C.maxMaskFramesCPU || 120)) console.warn(`! recorte de ${n} frames na CPU (~${Math.round(n * (kind === "fast" ? .6 : 8) / 60)} min). Para vídeo longo use "mask": "fast" ou recorte só um trecho curto.`);
   console.log(`  recorte (${kind}) ${path.basename(input)}…`);
@@ -215,11 +231,11 @@ let cur = [];
 words.forEach((w, i) => {
   cur.push({ ...w, hl: kw.has(clean(w.w)) });
   const nx = words[i + 1], len = cur.map((x) => x.w).join(" ").length;
-  if (!nx || nx.b !== w.b || (/[.,!?]$/.test(w.w) && cur.length >= 2) || len >= 22 || (nx && nx.s - w.e > 0.3)) { chunks.push(cur); cur = []; }
+  if (!nx || nx.b !== w.b || (/[.,!?]$/.test(w.w) && cur.length >= 2) || (R.captions?.breakSentence && /[.!?]$/.test(w.w)) || len >= (R.captions?.maxChars ?? 22) || (R.captions?.maxWords && cur.length >= R.captions.maxWords) || (nx && nx.s - w.e > 0.3)) { chunks.push(cur); cur = []; }   // maxWords/maxChars: legenda curta (estilo 1–3 palavras)
 });
 const caps = chunks.map((c, i) => {
   const nx = chunks[i + 1];
-  const end = nx && nx[0].b === c[0].b ? nx[0].s - 0.04 : c.at(-1).e + 0.35;
+  const end = nx && nx[0].b === c[0].b ? Math.min(nx[0].s - 0.04, c.at(-1).e + (R.captions?.linger ?? 99)) : c.at(-1).e + 0.35;   // linger: legenda some X s depois da fala
   return { s: +(c[0].s - 0.06).toFixed(3), e: +end.toFixed(3), words: c.map((w) => ({ w: w.w, s: w.s, e: w.e, hl: w.hl })) };
 }).concat(extraCaps);
 
