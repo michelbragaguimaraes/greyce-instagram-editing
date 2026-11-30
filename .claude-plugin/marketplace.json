@@ -21,6 +21,14 @@
       "version": "1.0.0",
       "category": "productivity",
       "keywords": ["instagram", "reels", "video", "threejs", "puppeteer", "upscale", "agreycealves"]
+    },
+    {
+      "name": "greyce-instagram-editing-mac",
+      "source": "./plugins/greyce-instagram-editing-mac",
+      "description": "Edição de reels no estilo @agreycealves para Mac com Apple Silicon: render em 6 Chrome com WebGL na GPU (Metal), Whisper na GPU (MPS) e rascunho com o encoder de vídeo do Mac. Material do iPhone, sem upscale.",
+      "version": "1.0.0",
+      "category": "productivity",
+      "keywords": ["instagram", "reels", "video", "threejs", "puppeteer", "macos", "apple-silicon", "agreycealves"]
     }
   ]
 }

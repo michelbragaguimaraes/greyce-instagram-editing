@@ -1,5 +1,7 @@
 # Transcreve todos os áudios e vídeos de uma pasta com timestamps por palavra (faster-whisper).
-# Uso: python transcribe.py <pasta-dos-brutos> <saida.json> [--device cuda|cpu] [--model large-v3|medium|small]
+# Uso: python transcribe.py <pasta-dos-brutos> <saida.json> [--device cuda|mps|cpu] [--model large-v3|medium|small]
+#   sem --device vale o "whisperDevice" do config.json do plugin (o py.js passa em GREYCE_WHISPER_DEVICE).
+#   mps = GPU do Mac (Apple Silicon): medium ~3x mais rápido que na CPU, mesmos tempos de palavra (teste 30/11/2026).
 # Saída: { "<arquivo relativo>": { "file": ..., "segs": [ {s, e, t, p, w:[{w,s,e}]} ] } }
 import sys, os, json, subprocess, argparse
 import numpy as np
@@ -7,13 +9,16 @@ from faster_whisper import WhisperModel
 
 ap = argparse.ArgumentParser()
 ap.add_argument("root"); ap.add_argument("out")
-ap.add_argument("--device", default="cuda"); ap.add_argument("--model", default=None)
+ap.add_argument("--device", default=os.environ.get("GREYCE_WHISPER_DEVICE", "cuda")); ap.add_argument("--model", default=None)
 ap.add_argument("--flat", action="store_true", help="só a pasta principal, sem subpastas")
 ap.add_argument("--prompt", default="Liam, Greyce, Michel, San Diego, Califórnia, EUA, Costco, Target, Trader Joe's.")
 a = ap.parse_args()
+# large-v3 só na NVIDIA. No Mac fica o medium: o turbo/large mudam os tempos das palavras que o prep usa
+# para cortar respiração sem cortar palavra.
 model_name = a.model or ("large-v3" if a.device == "cuda" else "medium")
+COMPUTE = {"cuda": "int8_float16", "mps": "float16", "cpu": "int8"}
 try:
-    model = WhisperModel(model_name, device=a.device, compute_type="int8_float16" if a.device == "cuda" else "int8")
+    model = WhisperModel(model_name, device=a.device, compute_type=COMPUTE.get(a.device, "int8"))
 except Exception as e:
     print("GPU indisponível, usando CPU:", e); model = WhisperModel("medium", device="cpu", compute_type="int8")
 

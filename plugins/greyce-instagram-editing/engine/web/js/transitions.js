@@ -81,6 +81,22 @@ export function makeTransitions(fx, renderer) {
   const flamFoot = add(g(fx));
   el("svg:path", A({ d: "M0 0 L -70 40 Q -35 30 0 46 Q 35 30 70 40 Z", fill: CORAL }), flamFoot);
 
+  // ---------- outono (EP.3 Bates Nut Farm): figurinhas em aquarela da marca, servidas do projeto em /p/fig/ ----------
+  const pic = (src, w, h) => { const gg = add(g(fx)); el("svg:image", { href: "/p/fig/" + src, x: -w / 2, y: -h / 2, width: w, height: h }, gg); return gg; };
+  const fallLeaves = Array.from({ length: 30 }, (_, i) => ({ n: i % 2 ? pic("folha_carvalho.png", 160, 208) : pic("folha_bordo.png", 200, 210),
+    s: ((i * 211) % 2600) - 1300, off: ((i * 67) % 220) - 150, sc: .75 + ((i * 37) % 60) / 100, r0: (i * 53) % 360 }));
+  const pumpkin = pic("abobora.png", 900, 862);
+  const tractor = pic("trator.png", 640, 659);
+  const goat = pic("cabra.png", 560, 581);
+  const dust = Array.from({ length: 8 }, (_, i) => add(el("svg:circle", A({ r: 26 + (i % 3) * 10, fill: i % 2 ? BLUSH : PAPER }, { "stroke-width": 5 }), fx)));
+  const DX = .5, DY = .866;
+  // ---------- Natal (coleção de Natal): flocos, presente e estrela 3D servidos do projeto em /p/fig/ ----------
+  const flakes = Array.from({ length: 36 }, (_, i) => ({ n: pic("neve.png", 120, 120), x: ((i * 157) % 1240) - 80, off: ((i * 89) % 460) - 230,
+    sc: .4 + ((i * 37) % 80) / 100, r0: (i * 47) % 360, ph: i * 1.3 }));
+  const gift = pic("presente.png", 560, 560);
+  const star = pic("estrela.png", 320, 320);
+  const sparks = Array.from({ length: 16 }, (_, i) => ({ n: pic("brilhos.png", 150, 150), a: (i / 16) * Math.PI * 2 + (i % 3) * .2, d: 380 + (i % 4) * 140, sc: .5 + (i % 3) * .25 }));              // direção da varrida das folhas (diagonal, de cima/esquerda para baixo/direita)
+
   // ---------- tartaruga 3D ----------
   const scene3 = new THREE.Scene();
   const cam = new THREE.OrthographicCamera(-540, 540, 960, -960, -2000, 2000); cam.position.z = 1000;
@@ -129,6 +145,29 @@ export function makeTransitions(fx, renderer) {
 
   const waveY = (x, y0, t) => y0 + 38 * Math.sin(x / 95 + t * 7) + 18 * Math.sin(x / 41 - t * 11);
   const snakeY = (x, y0, t) => y0 + 46 * Math.sin(x / 115 - t * 9);
+
+
+  // ---------- avião (mudança de país / viagem) ----------
+  const planeTrail = add(el("svg:path", { fill: "none", stroke: PAPER, "stroke-width": 22, "stroke-linecap": "round", "stroke-dasharray": "2 40", opacity: .95 }, fx));
+  const plane = add(g(fx));
+  el("svg:path", A({ d: "M-20 -30 L 70 -170 L 115 -170 L 75 -30 Z", fill: SKY }), plane);
+  el("svg:path", A({ d: "M-20 30 L 70 170 L 115 170 L 75 30 Z", fill: SKY }), plane);
+  el("svg:path", A({ d: "M-150 -18 L -195 -95 L -160 -95 L -105 -26 Z", fill: PEACH }), plane);
+  el("svg:path", A({ d: "M-170 0 C -170 -30 -130 -36 -95 -36 L 135 -32 C 185 -30 215 -14 228 0 C 215 14 185 30 135 32 L -95 36 C -130 36 -170 30 -170 0 Z", fill: PAPER }), plane);
+  [-60, -10, 40, 90].forEach((x) => el("svg:circle", { cx: x, cy: -6, r: 11, fill: SKY, stroke: NAVY, "stroke-width": 4 }, plane));
+  el("svg:path", { d: "M160 -20 C 190 -16 205 -8 212 0 L 160 0 Z", fill: NAVY }, plane);
+  // ---------- página de livro virando (capítulos) ----------
+  const pageSheet = add(el("svg:path", A({ fill: "#FBF6EE" }), fx));
+  const pageShade = add(el("svg:path", { fill: "rgba(9,50,105,.22)" }, fx));
+  const pageLines = Array.from({ length: 14 }, () => add(el("svg:line", { stroke: "#E7DCCB", "stroke-width": 4 }, fx)));
+  // ---------- rolo de filme (cinema / lembrança) ----------
+  const filmStrip = add(g(fx));
+  el("svg:rect", { x: -150, y: -1300, width: 300, height: 2600, fill: "#101318" }, filmStrip);
+  for (let y = -1280; y < 1300; y += 70) {
+    el("svg:rect", { x: -132, y, width: 26, height: 38, rx: 6, fill: PAPER }, filmStrip);
+    el("svg:rect", { x: 106, y, width: 26, height: 38, rx: 6, fill: PAPER }, filmStrip);
+  }
+  for (let y = -1240; y < 1300; y += 260) el("svg:rect", { x: -88, y, width: 176, height: 220, rx: 10, fill: SKY, stroke: PEACH, "stroke-width": 6, opacity: .85 }, filmStrip);
 
   // ---------- catálogo ----------
   // duração sugerida (D) em segundos; menos que ~0,6 s o bichinho não é visto.
@@ -194,6 +233,69 @@ export function makeTransitions(fx, renderer) {
       draw(p) { const down = eOut(prog(p, 0, .45)) * (1 - eInOut(prog(p, .65, 1))), fy = lerp(-80, 1450, down);
         const d = `M 760 -60 L 740 ${fy * .48} L 770 ${fy}`; flamLeg.setAttribute("d", d); flamLegO.setAttribute("d", d);
         show(flamLeg, true); show(flamLegO, true); place(flamFoot, 770, fy, 1.4); } },
+
+    // avião cruza a tela na diagonal (de baixo/esquerda para cima/direita) deixando um rastro; a cena nova abre atrás dele
+    aviao: { D: 1.1,
+      clip(L, p, e) { const k = eInOut(p), x = lerp(-300, 1500, k), y = lerp(1700, 200, k);
+        L.clipPath = `circle(${clamp(Math.hypot(x - 100, y - 1800) * 1.15, 0, 2600).toFixed(0)}px at 100px 1800px)`; },
+      draw(p, t) { const k = eInOut(p), x = lerp(-300, 1500, k), y = lerp(1700, 200, k);
+        let d = ""; for (let i = 0; i <= 24; i++) { const u = lerp(0, k, i / 24); d += (i ? " L " : "M ") + lerp(-300, 1500, u).toFixed(0) + " " + (lerp(1700, 200, u) + 30 * Math.sin(u * 9)).toFixed(0); }
+        planeTrail.setAttribute("d", d); show(planeTrail, p < .97);
+        place(plane, x, y + 30 * Math.sin(k * 9), 1.25, -40 + 6 * Math.sin(t * 9), 1 - prog(p, .92, 1)); } },
+    // página de livro vira da direita para a esquerda (capítulos); a cena nova está "na página seguinte"
+    pagina: { D: 1.0,
+      clip(L, p, e) { const x = lerp(1080, -200, eInOut(p)); L.clipPath = `polygon(${Math.max(x, 0)}px 0px, 1080px 0px, 1080px 1920px, ${Math.max(x - 220 * Math.sin(p * Math.PI), 0)}px 1920px)`; },
+      draw(p) { const e = eInOut(p), x = lerp(1080, -200, e), w = 420 * Math.sin(p * Math.PI), c = 220 * Math.sin(p * Math.PI);
+        const d = `M ${x} 0 L ${x - w} ${-20} Q ${x - w - 80} 960 ${x - w - c} 1940 L ${x - c} 1920 Z`;
+        pageSheet.setAttribute("d", d); show(pageSheet, p > .02 && p < .98);
+        pageShade.setAttribute("d", `M ${x} 0 L ${x + 60} 0 L ${x + 60 - c} 1920 L ${x - c} 1920 Z`); show(pageShade, p > .02 && p < .98);
+        pageLines.forEach((ln, i) => { const yy = 180 + i * 120, f = yy / 1920;
+          ln.setAttribute("x1", x - w * .9 - c * f + 40); ln.setAttribute("x2", x - c * f - 50); ln.setAttribute("y1", yy); ln.setAttribute("y2", yy);
+          show(ln, p > .05 && p < .95 && w > 120); }); } },
+    // rolo de filme desce/passa pela tela como num projetor; a cena nova aparece depois da faixa
+    filme: { D: .9,
+      clip(L, p, e) { const x = lerp(-260, 1340, e); L.clipPath = `inset(0 ${clamp(1080 - x, 0, 1080)}px 0 0)`; },
+      draw(p, t) { const x = lerp(-260, 1340, eInOut(p)); place(filmStrip, x, 960 + ((t * 900) % 260), 1, 4, 1 - prog(p, .95, 1)); } },
+    // folhas de outono varrem a tela na diagonal; a cena nova aparece atrás da frente de folhas
+    folhas: { D: .9,
+      clip(L, p, e) { const c = lerp(-320, 2520, e), bx = c * DX, by = c * DY, F = 3000;
+        const pts = [[bx - F * DY, by + F * DX], [bx + F * DY, by - F * DX], [bx + F * DY - F * DX, by - F * DX - F * DY], [bx - F * DY - F * DX, by + F * DX - F * DY]];
+        L.clipPath = `polygon(${pts.map(([x, y]) => `${x.toFixed(0)}px ${y.toFixed(0)}px`).join(",")})`; },
+      draw(p, t) { const c = lerp(-320, 2520, eInOut(p));
+        fallLeaves.forEach((f) => { const u = c + f.off, x = u * DX - f.s * DY, y = u * DY + f.s * DX;
+          place(f.n, x, y, f.sc, f.r0 + p * 260, x > -150 && x < 1230 && y > -150 && y < 2070 ? 1 : 0); }); } },
+    // abóbora gigante rola atravessando a tela e "puxa" a cena nova atrás dela
+    abobora: { D: 1.0,
+      clip(L, p, e) { const x = lerp(-520, 1600, e); L.clipPath = `inset(0 ${clamp(1080 - x, 0, 1080)}px 0 0)`; },
+      draw(p, t) { const x = lerp(-520, 1600, eInOut(p)); place(pumpkin, x, 980 - 40 * Math.abs(Math.sin(p * 9)), 1, (x / 430) * 57.3); } },
+    // trator vermelho passa puxando a cena nova, soltando poeirinha
+    trator: { D: 1.1,
+      clip(L, p, e) { const x = lerp(-420, 1560, e) - 300; L.clipPath = `inset(0 ${clamp(1080 - x, 0, 1080)}px 0 0)`; },
+      draw(p, t) { const x = lerp(-420, 1560, eInOut(p)); place(tractor, x, 960 + 7 * Math.sin(t * 40), 1.3, 1.5 * Math.sin(t * 25));
+        dust.forEach((d, i) => { const k = (p * 6 + i / 8) % 1; place(d, x - 380 - k * 260, 1230 - k * 140 - (i % 3) * 30, .6 + k, 0, (1 - k) * (p < .95 ? 1 : 0)); }); } },
+    // cabrinha entra pela esquerda empurrando a cena antiga com a cabeça
+    cabra: { D: .9,
+      clip(L, p, e, t, P) { L.transform = `translateX(${-1080 * (1 - e)}px)`; if (P) P.transform = `translateX(${1080 * e}px)`; },
+      draw(p, t) { const e = eInOut(p); place(goat, 1080 * e - 230, 1180 - 18 * Math.abs(Math.sin(t * 9)), 1, 4 * Math.sin(t * 12), 1 - prog(p, .9, 1)); } },
+    // nevasca: flocos 3D caem numa frente de cima para baixo; a cena nova aparece por cima da frente
+    neve: { D: 1.0,
+      clip(L, p, e) { const y = lerp(-280, 2300, e); L.clipPath = `inset(0 0 ${clamp(1920 - y, 0, 1920).toFixed(0)}px 0)`; },
+      draw(p, t) { const y = lerp(-280, 2300, eInOut(p));
+        flakes.forEach((f) => { const yy = y + f.off, xx = f.x + 50 * Math.sin(t * 4 + f.ph);
+          place(f.n, xx, yy, f.sc, f.r0 + p * 220, yy > -120 && yy < 2040 ? 1 : 0); }); } },
+    // presente: a caixa pula no meio, cresce e "abre" a cena nova num círculo com brilhos
+    presente: { D: 1.1,
+      clip(L, p) { L.clipPath = `circle(${(eOut(prog(p, .42, 1)) * 1500).toFixed(0)}px at 540px 900px)`; },
+      draw(p, t) { const pop = eBack(prog(p, 0, .38)), grow = eInOut(prog(p, .38, .85));
+        place(gift, 540, 900 - 30 * Math.abs(Math.sin(t * 10)) * (1 - grow), pop * (1 + 0.9 * grow), 8 * Math.sin(t * 14) * (1 - grow), 1 - prog(p, .5, .75));
+        const k = prog(p, .38, 1); sparks.forEach((s) => place(s.n, 540 + Math.cos(s.a) * s.d * eOut(k), 900 + Math.sin(s.a) * s.d * eOut(k), s.sc * (1 - k * .4), k * 180, k > 0 && k < 1 ? 1 - k : 0)); } },
+    // estrela cadente: atravessa na diagonal deixando brilhos; a cena nova abre atrás dela
+    estrela: { D: 1.0,
+      clip(L, p, e) { const k = eInOut(p), x = lerp(-250, 1400, k), y = lerp(1750, 150, k);
+        L.clipPath = `circle(${clamp(Math.hypot(x + 100, y - 2000) * 1.1, 0, 2800).toFixed(0)}px at -100px 2000px)`; },
+      draw(p, t) { const k = eInOut(p), x = lerp(-250, 1400, k), y = lerp(1750, 150, k);
+        place(star, x, y, 1.1, t * 300, 1 - prog(p, .9, 1));
+        sparks.forEach((s, i) => { const u = k - (i + 1) * .035; place(s.n, lerp(-250, 1400, u) + 40 * Math.sin(i * 2.3), lerp(1750, 150, u) + 40 * Math.cos(i * 1.7), s.sc * .9, i * 40, u > 0 && p < .97 ? clamp(1 - i / 16) : 0); }); } },
   };
   return {
     T,
